@@ -1,0 +1,6 @@
+{
+  "name": "agy-quota-pill",
+  "displayName": "AGY Quota Ring",
+  "description": "Self-contained dual-arc quota ring below the Antigravity chat composer with live telemetry, official agy CLI engine, Windows Credential Manager token vault, and automatic shortcut CDP setup.",
+  "version": "1.8.2"
+}

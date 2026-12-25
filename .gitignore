@@ -1,0 +1,14 @@
+.daemon.pid
+.hot-reload-status.json
+.patched-shortcuts.json
+.suppressed-emails.json
+.tier-cache.json
+*.tmp-*
+daemon.log
+switch.log
+*.log
+node_modules/
+vendor/*.exe
+vendor/agy-switch
+.DS_Store
+Thumbs.db

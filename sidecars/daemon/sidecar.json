@@ -1,0 +1,10 @@
+{
+  "command": "node",
+  "args": [
+    "main.mjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "AGY Quota Ring Daemon",
+  "description": "Injects a minimalist dual-arc 5h/weekly quota ring below the Antigravity composer, ensures shortcut CDP setup, and runs the bundled multi-account kernel.",
+  "has_web_ui": false
+}

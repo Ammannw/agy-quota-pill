@@ -1,0 +1,29 @@
+{
+  "name": "agy-quota-pill",
+  "version": "1.8.2",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Ammann (Ammannw)",
+  "description": "Self-contained dual-arc quota ring & multi-account manager plugin for Antigravity (official agy CLI + Windows Credential Manager vault)",
+  "scripts": {
+    "test": "node test/run-tests.mjs",
+    "daemon": "node sidecars/daemon/main.mjs",
+    "status": "node sidecars/daemon/main.mjs --status",
+    "deploy": "node scripts/deploy-plugin.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "os": [
+    "win32"
+  ],
+  "keywords": [
+    "antigravity",
+    "agy",
+    "quota",
+    "account-switcher",
+    "plugin",
+    "windows"
+  ]
+}
