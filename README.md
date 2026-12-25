@@ -4,7 +4,7 @@
 
 **Antigravity 聊天栏极简双弧额度圆环与独立多账号管理插件**
 
-[![Version](https://img.shields.io/badge/version-1.8.2-2563eb.svg)](./package.json)
+[![Version](https://img.shields.io/badge/version-1.0.0-2563eb.svg)](./package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0ea5e9.svg)](#环境要求)
 [![Node](https://img.shields.io/badge/node-%3E%3D22.0.0-16a34a.svg)](#环境要求)
 [![Dependencies](https://img.shields.io/badge/npm%20dependencies-0-10b981.svg)](#目录结构)
