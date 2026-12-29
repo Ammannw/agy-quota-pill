@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import vm from 'node:vm';
 import {
   AgySwitchBridge,
   classifyPlanTier,
@@ -830,6 +831,121 @@ test('client-widget supports multi-composer mounting for sidebar and subagent ch
   assert.ok(widgetSrc.includes('const ACTIVE_FORCE_REFRESH_INTERVAL_MS = 5 * 60 * 1000;'), 'must define 5-minute active account force refresh interval');
   assert.ok(widgetSrc.includes('void pollLiveLocalTelemetry(true, true);'), 'clicking ring must force remote quota refresh');
   assert.ok(widgetSrc.includes('if (forcedLiveQuotaInFlight && !forceRemoteQuota) return;'), 'non-forced poll must not cancel in-flight forced quota refresh');
+});
+
+test('findAllAnchors deduplicates new-chat top toolbar vs .agy-composer-footer while preserving multi-composer and legacy fallback', () => {
+  const widgetSrc = fs.readFileSync(path.join(ROOT, 'src', 'client-widget.js'), 'utf8');
+  const startIdx = widgetSrc.indexOf('function findAllAnchors() {');
+  const endIdx = widgetSrc.indexOf('\n    function insertIntoAnchor(', startIdx);
+  assert.ok(startIdx > 0 && endIdx > startIdx, 'must locate findAllAnchors function body');
+  const fnCode = widgetSrc.slice(startIdx, endIdx);
+
+  function makeEl({ tag = 'DIV', id = '', className = '', attrs = {} } = {}) {
+    const node = {
+      tagName: tag.toUpperCase(),
+      id,
+      className,
+      attrs: { ...attrs },
+      hidden: false,
+      style: {},
+      isConnected: true,
+      parentElement: null,
+      children: [],
+      append(child) {
+        child.parentElement = this;
+        this.children.push(child);
+        return child;
+      },
+      getAttribute(name) {
+        return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null;
+      },
+      matches(selectorList) {
+        return selectorList.split(',').map((s) => s.trim()).filter(Boolean).some((sel) => {
+          if (sel.startsWith('.')) return this.className.split(/\s+/).includes(sel.slice(1));
+          if (sel.startsWith('#')) return this.id === sel.slice(1).replace(/\\\./g, '.');
+          const attrEq = sel.match(/^\[([^=\]]+)="([^"]*)"\]$/);
+          if (attrEq) return this.getAttribute(attrEq[1]) === attrEq[2];
+          const attrHas = sel.match(/^\[([^\]]+)\]$/);
+          if (attrHas) return this.getAttribute(attrHas[1]) !== null;
+          return this.tagName === sel.toUpperCase();
+        });
+      },
+      closest(selectorList) {
+        let cur = this;
+        while (cur) {
+          if (cur.matches(selectorList)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      },
+      contains(target) {
+        let cur = target;
+        while (cur) {
+          if (cur === this) return true;
+          cur = cur.parentElement;
+        }
+        return false;
+      },
+      querySelectorAll(selectorList) {
+        const res = [];
+        const walk = (n) => {
+          for (const ch of n.children) {
+            if (ch.matches(selectorList)) res.push(ch);
+            walk(ch);
+          }
+        };
+        walk(this);
+        return res;
+      },
+      querySelector(selectorList) {
+        return this.querySelectorAll(selectorList)[0] || null;
+      },
+    };
+    return node;
+  }
+
+  function runFind(root) {
+    const sandbox = {
+      document: root,
+      getComputedStyle: () => ({ display: 'flex', visibility: 'visible' }),
+    };
+    return Array.from(vm.runInNewContext(`(() => { ${fnCode}\n return findAllAnchors(); })()`, sandbox));
+  }
+
+  // 场景 1：新建会话页同一个 agent-input-box 内同时含顶部 input-box-bottom-toolbar 与底部 .agy-composer-footer
+  {
+    const doc = makeEl({ tag: 'BODY' });
+    const home = doc.append(makeEl({ className: 'agy-home' }));
+    const box = home.append(makeEl({ attrs: { 'data-testid': 'agent-input-box' } }));
+    const topBar = box.append(makeEl({ attrs: { 'data-testid': 'input-box-bottom-toolbar' } }));
+    const card = box.append(makeEl({ className: 'surface-composer-card' }));
+    const footer = card.append(makeEl({ className: 'agy-composer-footer flex' }));
+    const anchors = runFind(doc);
+    assert.deepEqual(anchors, [footer], 'new-chat same input box must mount only on .agy-composer-footer, not top bar');
+    assert.notEqual(anchors[0], topBar);
+  }
+
+  // 场景 2：顶部 input-box-bottom-toolbar 位于 agent-input-box 外部的 .agy-home 兄弟节点，同时侧边栏另有独立输入盒
+  {
+    const doc = makeEl({ tag: 'BODY' });
+    const home = doc.append(makeEl({ className: 'agy-home' }));
+    home.append(makeEl({ attrs: { 'data-testid': 'input-box-bottom-toolbar' } }));
+    const mainBox = home.append(makeEl({ attrs: { 'data-testid': 'agent-input-box' } }));
+    const mainFooter = mainBox.append(makeEl({ className: 'agy-composer-footer' }));
+    const sidePanel = doc.append(makeEl({ attrs: { 'data-side-panel-composer': 'true' } }));
+    const sideFooter = sidePanel.append(makeEl({ className: 'agy-composer-footer' }));
+    const anchors = runFind(doc);
+    assert.deepEqual(anchors, [mainFooter, sideFooter], 'must skip home top bar while keeping both main and sidebar composers');
+  }
+
+  // 场景 3：旧版页面仅存在 input-box-bottom-toolbar 且没有 .agy-composer-footer 时仍正常兜底挂载
+  {
+    const doc = makeEl({ tag: 'BODY' });
+    const box = doc.append(makeEl({ attrs: { 'data-testid': 'agent-input-box' } }));
+    const legacyBar = box.append(makeEl({ attrs: { 'data-testid': 'input-box-bottom-toolbar' } }));
+    const anchors = runFind(doc);
+    assert.deepEqual(anchors, [legacyBar], 'legacy fallback input-box-bottom-toolbar must still work when no .agy-composer-footer exists');
+  }
 });
 
 test('live-sync writes back live quotas without touching tokens, imports new keyring accounts compatibly with bundled agy-switch, and guards mismatches', async () => {

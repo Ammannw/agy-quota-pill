@@ -3581,10 +3581,55 @@
         return true;
       };
 
+      const composerBoxSel = '[data-testid="agent-input-box"], [data-side-panel-composer], [data-testid="subagent-tab-composer"], [data-testid="side-question-tab-composer"], #antigravity\\.agentSidePanelInputBox';
+      const isPrimaryFooter = (node) => /\bagy-composer-footer\b/.test(String(node?.className || ''));
+      const anchorPriority = (node) => {
+        if (isPrimaryFooter(node)) return 3;
+        const tid = String(node?.getAttribute?.('data-testid') || '');
+        if (tid === 'composer-footer' || tid === 'agent-input-footer') return 2;
+        if (tid === 'input-box-bottom-toolbar') return 1;
+        return 0;
+      };
+      const isHomeTopLegacyToolbar = (node) => {
+        if (anchorPriority(node) !== 1) return false;
+        if (node.closest?.('[data-ag-cs-top-toolbar="1"]')) return true;
+        // Antigravity 新建会话页顶部“此计算机 / 无项目”栏历史沿用 input-box-bottom-toolbar，
+        // 当同一输入盒或同一主输入区已存在真正的底栏（.agy-composer-footer 等）时跳过顶栏
+        const nodeBox = node.closest?.(composerBoxSel) || null;
+        const scopeRoot = nodeBox || node.closest?.('.agy-home') || node.parentElement?.parentElement;
+        if (!scopeRoot) return false;
+        const primaryFooters = scopeRoot.querySelectorAll?.('.agy-composer-footer, [data-testid="composer-footer"], [data-testid="agent-input-footer"]') || [];
+        for (const pf of primaryFooters) {
+          if (pf === node || !isValid(pf)) continue;
+          if (nodeBox) return true;
+          if (!pf.closest?.('aside, [data-side-panel-composer], [data-testid="subagent-tab-composer"], [data-testid="side-question-tab-composer"]')) {
+            return true;
+          }
+        }
+        return false;
+      };
+
       const found = [];
       const seen = new Set();
+      const byBox = new Map();
       const addAnchor = (node) => {
         if (!node || seen.has(node) || !isValid(node)) return;
+        if (isHomeTopLegacyToolbar(node)) return;
+        const box = node.closest?.(composerBoxSel) || null;
+        if (box) {
+          const prev = byBox.get(box);
+          if (prev) {
+            if (anchorPriority(node) > anchorPriority(prev)) {
+              const idx = found.indexOf(prev);
+              if (idx >= 0) found[idx] = node;
+              seen.delete(prev);
+              seen.add(node);
+              byBox.set(box, node);
+            }
+            return;
+          }
+          byBox.set(box, node);
+        }
         seen.add(node);
         found.push(node);
       };
